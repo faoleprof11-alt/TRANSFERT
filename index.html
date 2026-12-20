@@ -28,6 +28,8 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 
 <div class="v hide" id="v-entree"><div class="c"><b>Entrée</b><label>Compte</label><select id="ec"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="ed"><label>Montant (HTG)</label><input type="number" id="emt" min="0" step="0.01"><button onclick="addIn()">Ajouter l'entrée</button></div></div>
 
+<div class="v hide" id="v-depot"><div class="c"><b>Dépôt</b><label>Compte</label><select id="dc"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="dd"><label>Client</label><input id="dcl"><label>Téléphone</label><input id="dt" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="dm" min="0" step="0.01"><button onclick="addDep()">Enregistrer le dépôt</button></div></div>
+
 <div class="v hide" id="v-retrait"><div class="c"><b>Retrait</b><label>Compte</label><select id="oc"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="sd"><label>Client</label><input id="sc"><label>Téléphone</label><input id="st" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="sm" min="0" step="0.01"><button class="s" onclick="addOut()">Enregistrer le retrait</button></div></div>
 
 <div class="v hide" id="v-transferts"><div class="c"><b>Transfert entre mes comptes</b><div class="g"><div><label>De</label><select id="tf"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select></div><div><label>Vers</label><select id="tt"><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Date</label><input type="date" id="td"></div><div><label>Montant (HTG)</label><input type="number" id="tm" min="0" step="0.01"></div></div><button onclick="addTr()">Effectuer le transfert</button></div>
@@ -53,7 +55,7 @@ const SUPABASE_URL='https://jmqumprfoooggsutnixk.supabase.co', SUPABASE_KEY='sb_
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let D=[],isAdmin=false;const $=id=>document.getElementById(id);
 const A={natcash:'NatCash',moncash:'MonCash'};
-const NAV=[['natcash','NatCash'],['moncash','MonCash'],['entree','Entrée'],['retrait','Retrait'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
+const NAV=[['natcash','NatCash'],['moncash','MonCash'],['entree','Entrée'],['depot','Dépôt'],['retrait','Retrait'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
 $('nav').innerHTML=NAV.map(([k,v])=>`<button class="tb" id="b-${k}" onclick="show('${k}')">${v}</button>`).join('');
 const f=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fp=n=>f(n).replace(/[\u202f\u00a0]/g,' ');
@@ -68,13 +70,16 @@ async function start(){const{data:{user}}=await sb.auth.getUser();if(!user)retur
  const{data:p}=await sb.from('profiles').select('role').eq('id',user.id).single();isAdmin=p?.role==='admin';
  $('who').innerHTML=esc(user.email)+' ('+(isAdmin?'admin':'employé')+')';
  $('login').classList.add('hide');$('app').classList.remove('hide');if(isAdmin)$('adm').classList.remove('hide');
- $('ed').value=$('sd').value=$('td').value=today();
+ $('ed').value=$('sd').value=$('td').value=$('dd').value=today();
  $('acc').innerHTML='Email : <b>'+esc(user.email)+'</b><br>Rôle : <b>'+(isAdmin?'Administrateur':'Employé')+'</b>';show('comptes');load()}
 async function chpw(){const p=$('np').value;if(p.length<6)return alert('6 caractères minimum');const{error}=await sb.auth.updateUser({password:p});if(error)return alert(error.message);$('np').value='';alert('Mot de passe modifié')}
 async function load(){const{data,error}=await sb.from('operations').select('*').order('date').order('id');if(error)return alert(error.message);D=data;draw();dash()}
 function bal(c){return D.filter(o=>o.compte==c).reduce((s,o)=>s+(o.type=='entree'?+o.montant:-o.montant),0)}
 async function addIn(){const m=parseFloat($('emt').value);if(!$('ed').value||!(m>0))return alert('Date et montant requis');
  const{error}=await sb.from('operations').insert({date:$('ed').value,type:'entree',compte:$('ec').value,client:'ENTRÉE (dépôt)',montant:m});if(error)return alert(error.message);$('emt').value='';load();alert('Entrée enregistrée')}
+async function addDep(){const m=parseFloat($('dm').value);if(!$('dd').value||!$('dcl').value||!$('dt').value||!(m>0))return alert('Tous les champs sont requis');
+ const{error}=await sb.from('operations').insert({date:$('dd').value,type:'entree',compte:$('dc').value,client:$('dcl').value,telephone:$('dt').value,montant:m,kind:'depot'});if(error)return alert(error.message);
+ $('dcl').value=$('dt').value=$('dm').value='';load();alert('Dépôt enregistré')}
 async function addOut(){const m=parseFloat($('sm').value),c=$('oc').value;if(!$('sd').value||!$('sc').value||!$('st').value||!(m>0))return alert('Tous les champs sont requis');
  if(m>bal(c)&&!confirm('Montant supérieur à la balance '+A[c]+'. Continuer ?'))return;
  const{error}=await sb.from('operations').insert({date:$('sd').value,type:'sortie',compte:c,client:$('sc').value,telephone:$('st').value,montant:m});if(error)return alert(error.message);
@@ -89,7 +94,7 @@ async function edit(id){const o=D.find(x=>x.id===id);if(o.kind=='transfert')retu
  const d=prompt('Date (AAAA-MM-JJ)',o.date);if(d===null)return;
  const c=prompt('Compte (natcash ou moncash)',o.compte);if(c===null||!A[c])return alert('Compte invalide');
  let cl=o.client,t=o.telephone;
- if(o.type=='sortie'){cl=prompt('Client',o.client);if(cl===null)return;t=prompt('Téléphone',o.telephone);if(t===null)return}
+ if(o.type=='sortie'||o.kind=='depot'){cl=prompt('Client',o.client);if(cl===null)return;t=prompt('Téléphone',o.telephone);if(t===null)return}
  const m=parseFloat(prompt('Montant (HTG)',o.montant));if(!(m>0))return;
  const{error}=await sb.from('operations').update({date:d,compte:c,client:cl,telephone:t,montant:m}).eq('id',id);if(error)return alert(error.message);load()}
 async function del(id){const o=D.find(x=>x.id===id);if(!confirm(o.transfer_id?'Supprimer ce transfert (les deux opérations) ?':'Supprimer cette opération ?'))return;
