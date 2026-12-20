@@ -28,15 +28,15 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 
 <div class="v hide" id="v-entree"><div class="c"><b>Entrée</b><label>Compte</label><select id="ec"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="ed"><label>Montant (HTG)</label><input type="number" id="emt" min="0" step="0.01"><button onclick="addIn()">Ajouter l'entrée</button></div></div>
 
-<div class="v hide" id="v-sortie"><div class="c"><b>Sortie</b><label>Compte</label><select id="oc"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="sd"><label>Client</label><input id="sc"><label>Téléphone</label><input id="st" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="sm" min="0" step="0.01"><button class="s" onclick="addOut()">Ajouter la sortie</button></div></div>
+<div class="v hide" id="v-retrait"><div class="c"><b>Retrait</b><label>Compte</label><select id="oc"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="sd"><label>Client</label><input id="sc"><label>Téléphone</label><input id="st" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="sm" min="0" step="0.01"><button class="s" onclick="addOut()">Enregistrer le retrait</button></div></div>
 
 <div class="v hide" id="v-transferts"><div class="c"><b>Transfert entre mes comptes</b><div class="g"><div><label>De</label><select id="tf"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select></div><div><label>Vers</label><select id="tt"><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Date</label><input type="date" id="td"></div><div><label>Montant (HTG)</label><input type="number" id="tm" min="0" step="0.01"></div></div><button onclick="addTr()">Effectuer le transfert</button></div>
 <div class="c"><b>Transferts effectués</b><div class="tw"><table><thead><tr><th>Date</th><th>De</th><th>Vers</th><th>Montant</th><th></th></tr></thead><tbody id="trl"></tbody></table></div></div></div>
 
 <div class="v hide" id="v-comptes">
 <div class="c"><b>Tableau de bord</b><div class="fl"><div><label>Compte</label><select id="fc" onchange="dash()"><option value="">Tous les comptes</option><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Du</label><input type="date" id="fd" onchange="dash()"></div><div><label>Au</label><input type="date" id="fa" onchange="dash()"></div><div><button class="x" onclick="$('fd').value='';$('fa').value='';$('fc').value='';dash()">Tout afficher</button></div></div></div>
-<div class="kp"><div class="c"><div class="l">Total des entrées</div><div class="k2 in" id="kin">0</div></div><div class="c"><div class="l">Total des sorties</div><div class="k2 out" id="kout">0</div></div><div class="c"><div class="l">Solde de la période</div><div class="k2" id="knet">0</div></div><div class="c"><div class="l">Nombre de sorties</div><div class="k2" id="kn">0</div></div><div class="c"><div class="l">Moyenne par sortie</div><div class="k2" id="kavg">0</div></div></div>
-<div class="cg"><div class="c"><b>Entrées et sorties par jour</b><canvas id="ch1" height="130"></canvas></div><div class="c"><b>Meilleurs clients (sorties)</b><table><tbody id="top"></tbody></table></div></div>
+<div class="kp"><div class="c"><div class="l">Total des entrées</div><div class="k2 in" id="kin">0</div></div><div class="c"><div class="l">Total des retraits</div><div class="k2 out" id="kout">0</div></div><div class="c"><div class="l">Solde de la période</div><div class="k2" id="knet">0</div></div><div class="c"><div class="l">Nombre de retraits</div><div class="k2" id="kn">0</div></div><div class="c"><div class="l">Moyenne par retrait</div><div class="k2" id="kavg">0</div></div></div>
+<div class="cg"><div class="c"><b>Entrées et retraits par jour</b><canvas id="ch1" height="130"></canvas></div><div class="c"><b>Meilleurs clients (retraits)</b><table><tbody id="top"></tbody></table></div></div>
 <p class="l">Les transferts entre vos propres comptes ne sont pas comptés dans ce tableau de bord.</p></div>
 
 <div class="v hide" id="v-hist"><div class="c"><div class="fl"><div><label>Compte</label><select id="hc" onchange="draw()"><option value="">Tous les comptes</option><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Du</label><input type="date" id="hd" onchange="draw()"></div><div><label>Au</label><input type="date" id="ha" onchange="draw()"></div><div><button class="x" onclick="$('hd').value='';$('ha').value='';$('hc').value='';draw()">Tout afficher</button></div></div></div>
@@ -53,7 +53,7 @@ const SUPABASE_URL='https://jmqumprfoooggsutnixk.supabase.co', SUPABASE_KEY='sb_
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let D=[],isAdmin=false;const $=id=>document.getElementById(id);
 const A={natcash:'NatCash',moncash:'MonCash'};
-const NAV=[['natcash','NatCash'],['moncash','MonCash'],['entree','Entrée'],['sortie','Sortie'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
+const NAV=[['natcash','NatCash'],['moncash','MonCash'],['entree','Entrée'],['retrait','Retrait'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
 $('nav').innerHTML=NAV.map(([k,v])=>`<button class="tb" id="b-${k}" onclick="show('${k}')">${v}</button>`).join('');
 const f=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fp=n=>f(n).replace(/[\u202f\u00a0]/g,' ');
@@ -78,7 +78,7 @@ async function addIn(){const m=parseFloat($('emt').value);if(!$('ed').value||!(m
 async function addOut(){const m=parseFloat($('sm').value),c=$('oc').value;if(!$('sd').value||!$('sc').value||!$('st').value||!(m>0))return alert('Tous les champs sont requis');
  if(m>bal(c)&&!confirm('Montant supérieur à la balance '+A[c]+'. Continuer ?'))return;
  const{error}=await sb.from('operations').insert({date:$('sd').value,type:'sortie',compte:c,client:$('sc').value,telephone:$('st').value,montant:m});if(error)return alert(error.message);
- $('sc').value=$('st').value=$('sm').value='';load();alert('Sortie enregistrée')}
+ $('sc').value=$('st').value=$('sm').value='';load();alert('Retrait enregistré')}
 async function addTr(){const a=$('tf').value,b=$('tt').value,m=parseFloat($('tm').value),d=$('td').value;
  if(a==b)return alert('Choisissez deux comptes différents');if(!d||!(m>0))return alert('Date et montant requis');
  if(m>bal(a)&&!confirm('Montant supérieur à la balance '+A[a]+'. Continuer ?'))return;
@@ -88,7 +88,8 @@ async function addTr(){const a=$('tf').value,b=$('tt').value,m=parseFloat($('tm'
 async function edit(id){const o=D.find(x=>x.id===id);if(o.kind=='transfert')return alert('Un transfert ne se modifie pas : supprimez-le puis recréez-le.');
  const d=prompt('Date (AAAA-MM-JJ)',o.date);if(d===null)return;
  const c=prompt('Compte (natcash ou moncash)',o.compte);if(c===null||!A[c])return alert('Compte invalide');
- let cl=o.client,t=o.telephone;if(o.type=='sortie'){cl=prompt('Client',o.client);if(cl===null)return;t=prompt('Téléphone',o.telephone);if(t===null)return}
+ let cl=o.client,t=o.telephone;
+ if(o.type=='sortie'){cl=prompt('Client',o.client);if(cl===null)return;t=prompt('Téléphone',o.telephone);if(t===null)return}
  const m=parseFloat(prompt('Montant (HTG)',o.montant));if(!(m>0))return;
  const{error}=await sb.from('operations').update({date:d,compte:c,client:cl,telephone:t,montant:m}).eq('id',id);if(error)return alert(error.message);load()}
 async function del(id){const o=D.find(x=>x.id===id);if(!confirm(o.transfer_id?'Supprimer ce transfert (les deux opérations) ?':'Supprimer cette opération ?'))return;
@@ -103,7 +104,7 @@ function draw(){const r=rows();
  const n=bal('natcash'),m=bal('moncash');$('bn').textContent=f(n)+' HTG';$('bm').textContent=f(m)+' HTG';$('bt').textContent=f(n+m)+' HTG';
  $('bn').style.color=n<0?'#991b1b':'';$('bm').style.color=m<0?'#991b1b':'';
  ['natcash','moncash'].forEach(c=>{const x=r.filter(o=>o.compte==c);const ti=sum(x.filter(o=>o.type=='entree')),to=sum(x.filter(o=>o.type=='sortie'));
-  $('v-'+c).innerHTML=`<div class="kp"><div class="c"><div class="l">Balance ${A[c]}</div><div class="k">${f(ti-to)} HTG</div></div><div class="c"><div class="l">Total des entrées</div><div class="k2 in">${f(ti)}</div></div><div class="c"><div class="l">Total des sorties</div><div class="k2 out">${f(to)}</div></div></div><div class="c"><b>Dernières opérations ${A[c]}</b><div class="tw"><table><thead>${HEAD}</thead><tbody>${x.slice(-30).reverse().map(tr).join('')||'<tr><td>Aucune opération</td></tr>'}</tbody></table></div></div>`});
+  $('v-'+c).innerHTML=`<div class="kp"><div class="c"><div class="l">Balance ${A[c]}</div><div class="k">${f(ti-to)} HTG</div></div><div class="c"><div class="l">Total des entrées</div><div class="k2 in">${f(ti)}</div></div><div class="c"><div class="l">Total des retraits</div><div class="k2 out">${f(to)}</div></div></div><div class="c"><b>Dernières opérations ${A[c]}</b><div class="tw"><table><thead>${HEAD}</thead><tbody>${x.slice(-30).reverse().map(tr).join('')||'<tr><td>Aucune opération</td></tr>'}</tbody></table></div></div>`});
  $('trl').innerHTML=r.filter(o=>o.kind=='transfert'&&o.type=='sortie').reverse().map(o=>`<tr><td>${esc(o.date)}</td><td>${A[o.compte]}</td><td>${esc(o.client.replace('Transfert vers ',''))}</td><td>${f(o.montant)}</td><td>${btns(o).replace(/<button class="sm" onclick="edit[^>]*>Modifier<\/button>/,'')}</td></tr>`).join('')||'<tr><td colspan="5">Aucun transfert</td></tr>';
  const h=rowsF();$('th').innerHTML=HEAD;$('t').innerHTML=h.map(tr).join('')}
 let CH=null;
@@ -113,9 +114,9 @@ function dash(){const c=$('fc').value,a=$('fd').value,b=$('fa').value;const X=D.
  $('kn').textContent=O.length;$('kavg').textContent=f(O.length?to/O.length:0);
  const days=[...new Set(X.map(o=>o.date))].sort();
  const di=days.map(d=>sum(I.filter(o=>o.date==d))),dout=days.map(d=>sum(O.filter(o=>o.date==d)));
- if(CH)CH.destroy();CH=new Chart($('ch1'),{type:'bar',data:{labels:days,datasets:[{label:'Entrées',data:di,backgroundColor:'#16a34a'},{label:'Sorties',data:dout,backgroundColor:'#dc2626'}]},options:{responsive:true}});
+ if(CH)CH.destroy();CH=new Chart($('ch1'),{type:'bar',data:{labels:days,datasets:[{label:'Entrées',data:di,backgroundColor:'#16a34a'},{label:'Retraits',data:dout,backgroundColor:'#dc2626'}]},options:{responsive:true}});
  const m={};O.forEach(o=>{const k=(o.client||'')+' '+(o.telephone||'');m[k]=(m[k]||0)+ +o.montant});
- $('top').innerHTML=Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${f(v)}</td></tr>`).join('')||'<tr><td>Aucune sortie</td></tr>'}
+ $('top').innerHTML=Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${f(v)}</td></tr>`).join('')||'<tr><td>Aucun retrait</td></tr>'}
 function per(){const c=$('hc').value,a=$('hd').value,b=$('ha').value;return (c?A[c]:'Tous les comptes')+' - '+(a||b?'Période : '+(a||'début')+' au '+(b||'aujourd\'hui'):'Toutes les dates')}
 function xl(){const r=rowsF();if(!r.length)return alert('Aucune donnée à exporter');
  const data=r.map(o=>({Date:o.date,Compte:A[o.compte],Client:o.client,Telephone:o.telephone||'',Montant:(o.type=='entree'?1:-1)*+o.montant,Balance:o.b}));
@@ -125,7 +126,7 @@ function pdf(){const r=rowsF();if(!r.length)return alert('Aucune donnée à expo
  const doc=new jspdf.jsPDF();const ti=sum(r.filter(o=>o.type=='entree')),to=sum(r.filter(o=>o.type=='sortie'));
  doc.setFontSize(16);doc.text('FAOENR - Rapport des opérations (HTG)',14,16);doc.setFontSize(10);
  doc.text(per()+' - Généré le '+new Date().toLocaleDateString('fr-FR'),14,23);
- doc.text('Entrées : '+fp(ti)+'   Sorties : '+fp(to)+'   Solde : '+fp(ti-to)+' HTG',14,29);
+ doc.text('Entrées : '+fp(ti)+'   Retraits : '+fp(to)+'   Solde : '+fp(ti-to)+' HTG',14,29);
  const opt={startY:34,head:[['Date','Compte','Client','Téléphone','Montant','Balance']],body:r.map(o=>[o.date,A[o.compte],o.client,o.telephone||'',(o.type=='entree'?'+':'-')+fp(o.montant),fp(o.b)]),styles:{fontSize:9},headStyles:{fillColor:[11,42,91]},columnStyles:{4:{halign:'right'},5:{halign:'right'}}};
  if(typeof autoTable==='function')autoTable(doc,opt);else doc.autoTable(opt);
  doc.save('operations_'+today()+'.pdf')}
