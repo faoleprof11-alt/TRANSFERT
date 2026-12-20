@@ -6,22 +6,23 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.7/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
 body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1a2233}header{background:#0b2a5b;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
-.w{max-width:1100px;margin:auto;padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.w{max-width:1200px;margin:auto;padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .c{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0001;margin-bottom:16px}
 label{display:block;font-size:13px;color:#556;margin-top:8px}input,select{width:100%;padding:8px;border:1px solid #ccd;border-radius:8px;box-sizing:border-box;background:#fff}
 button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer}button.s{background:#dc2626}button.x{background:#475569}button.sm{margin:0 2px;padding:4px 8px;font-size:12px}
 .k{font-size:24px;font-weight:700}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}
 .in{color:#166534}.out{color:#991b1b}#login{max-width:360px;margin:60px auto}.hide{display:none}#msg{color:#b91c1c;font-size:13px}
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}.kp .c{margin:0}.l{color:#667;font-size:13px}.k2{font-size:22px;font-weight:700}.fl{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.fl div{flex:1;min-width:140px}.cg{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:800px){.cg{grid-template-columns:1fr}}
-.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.nav .tb{margin:0;background:#e2e8f0;color:#1a2233}.nav .tb.on{background:#0b2a5b;color:#fff}.tw{overflow-x:auto}
+.lay{display:flex;gap:16px;align-items:flex-start}.nav{display:flex;flex-direction:column;gap:6px;width:200px;flex:none;position:sticky;top:8px}.nav .tb{margin:0;width:100%;text-align:left;background:#e2e8f0;color:#1a2233}.nav .tb.sub{padding-left:28px;font-size:13px}.nav .tb.on{background:#0b2a5b;color:#fff}.main{flex:1;min-width:0}@media(max-width:800px){.lay{flex-direction:column}.nav{width:100%;display:grid;grid-template-columns:1fr 1fr;position:static}}
+.tw{overflow-x:auto}
 </style></head><body>
 <header><span>FAOENR</span><span id="who"></span></header>
 <div class="w">
 <div id="login" class="c"><b>Connexion</b><label>Email</label><input id="em" type="email"><label>Mot de passe</label><input id="pw" type="password">
 <button onclick="login()">Se connecter</button><div id="msg"></div></div>
 <div id="app" class="hide">
+<div class="lay"><div class="nav" id="nav"></div><div class="main">
 <div class="kp"><div class="c"><div class="l">Balance NatCash</div><div class="k" id="bn">0</div></div><div class="c"><div class="l">Balance MonCash</div><div class="k" id="bm">0</div></div><div class="c"><div class="l">Total des deux comptes</div><div class="k" id="bt">0</div></div></div>
-<div class="nav" id="nav"></div>
 
 <div class="v hide" id="v-natcash"></div>
 <div class="v hide" id="v-moncash"></div>
@@ -35,7 +36,9 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="v hide" id="v-transferts"><div class="c"><b>Transfert entre mes comptes</b><div class="g"><div><label>De</label><select id="tf"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select></div><div><label>Vers</label><select id="tt"><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Date</label><input type="date" id="td"></div><div><label>Montant (HTG)</label><input type="number" id="tm" min="0" step="0.01"></div></div><button onclick="addTr()">Effectuer le transfert</button></div>
 <div class="c"><b>Transferts effectués</b><div class="tw"><table><thead><tr><th>Date</th><th>De</th><th>Vers</th><th>Montant</th><th></th></tr></thead><tbody id="trl"></tbody></table></div></div></div>
 
-<div class="v hide" id="v-comptes">
+<div class="v hide" id="v-comptes"></div>
+
+<div class="v hide" id="v-dash">
 <div class="c"><b>Tableau de bord</b><div class="fl"><div><label>Compte</label><select id="fc" onchange="dash()"><option value="">Tous les comptes</option><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Du</label><input type="date" id="fd" onchange="dash()"></div><div><label>Au</label><input type="date" id="fa" onchange="dash()"></div><div><button class="x" onclick="$('fd').value='';$('fa').value='';$('fc').value='';dash()">Tout afficher</button></div></div></div>
 <div class="kp"><div class="c"><div class="l">Total des entrées</div><div class="k2 in" id="kin">0</div></div><div class="c"><div class="l">Total des retraits</div><div class="k2 out" id="kout">0</div></div><div class="c"><div class="l">Solde de la période</div><div class="k2" id="knet">0</div></div><div class="c"><div class="l">Nombre de retraits</div><div class="k2" id="kn">0</div></div><div class="c"><div class="l">Moyenne par retrait</div><div class="k2" id="kavg">0</div></div></div>
 <div class="cg"><div class="c"><b>Entrées et retraits par jour</b><canvas id="ch1" height="130"></canvas></div><div class="c"><b>Meilleurs clients (retraits)</b><table><tbody id="top"></tbody></table></div></div>
@@ -49,20 +52,20 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="c"><b>Changer mon mot de passe</b><label>Nouveau mot de passe (6 caractères minimum)</label><input type="password" id="np"><button onclick="chpw()">Modifier</button></div>
 <div class="c"><b>Déconnexion</b><br><button class="x" onclick="logout()">Se déconnecter</button></div>
 <div class="c hide" id="adm"><b>Administrateur</b><p class="l">Pour créer ou supprimer un compte employé, ouvrez Supabase, puis Authentication, puis Users. Un nouvel utilisateur reçoit automatiquement le rôle employé.</p></div></div>
-</div></div>
+</div></div></div></div>
 <script>
 const SUPABASE_URL='https://jmqumprfoooggsutnixk.supabase.co', SUPABASE_KEY='sb_publishable_Qur4JKoTeakuFXxbxEJtrQ_2GEYuM-x';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let D=[],isAdmin=false;const $=id=>document.getElementById(id);
 const A={natcash:'NatCash',moncash:'MonCash'};
-const NAV=[['natcash','NatCash'],['moncash','MonCash'],['entree','Entrée'],['depot','Dépôt'],['retrait','Retrait'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
-$('nav').innerHTML=NAV.map(([k,v])=>`<button class="tb" id="b-${k}" onclick="show('${k}')">${v}</button>`).join('');
+const NAV=[['dash','Tableau de bord'],['entree','Entrée'],['retrait','Retrait'],['depot','Dépôt'],['transferts','Transferts'],['comptes','Comptes'],['natcash','NatCash',1],['moncash','MonCash',1],['hist','Historique'],['params','Paramètres']];
+$('nav').innerHTML=NAV.map(([k,v,u])=>`<button class="tb${u?' sub':''}" id="b-${k}" onclick="show('${k}')">${v}</button>`).join('');
 const f=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fp=n=>f(n).replace(/[\u202f\u00a0]/g,' ');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const sum=l=>l.reduce((s,o)=>s+ +o.montant,0);
-function show(n){NAV.forEach(([k])=>{$('v-'+k).classList.toggle('hide',k!=n);$('b-'+k).classList.toggle('on',k==n)});if(n=='comptes')dash()}
+function show(n){NAV.forEach(([k])=>{$('v-'+k).classList.toggle('hide',k!=n);$('b-'+k).classList.toggle('on',k==n)});if(n=='dash')dash()}
 async function login(){const{error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});
  if(error){$('msg').textContent='Email ou mot de passe incorrect';return}start()}
 async function logout(){await sb.auth.signOut();location.reload()}
@@ -71,7 +74,7 @@ async function start(){const{data:{user}}=await sb.auth.getUser();if(!user)retur
  $('who').innerHTML=esc(user.email)+' ('+(isAdmin?'admin':'employé')+')';
  $('login').classList.add('hide');$('app').classList.remove('hide');if(isAdmin)$('adm').classList.remove('hide');
  $('ed').value=$('sd').value=$('td').value=$('dd').value=today();
- $('acc').innerHTML='Email : <b>'+esc(user.email)+'</b><br>Rôle : <b>'+(isAdmin?'Administrateur':'Employé')+'</b>';show('comptes');load()}
+ $('acc').innerHTML='Email : <b>'+esc(user.email)+'</b><br>Rôle : <b>'+(isAdmin?'Administrateur':'Employé')+'</b>';show('dash');load()}
 async function chpw(){const p=$('np').value;if(p.length<6)return alert('6 caractères minimum');const{error}=await sb.auth.updateUser({password:p});if(error)return alert(error.message);$('np').value='';alert('Mot de passe modifié')}
 async function load(){const{data,error}=await sb.from('operations').select('*').order('date').order('id');if(error)return alert(error.message);D=data;draw();dash()}
 function bal(c){return D.filter(o=>o.compte==c).reduce((s,o)=>s+(o.type=='entree'?+o.montant:-o.montant),0)}
@@ -108,8 +111,9 @@ const HEAD='<tr><th>Date</th><th>Compte</th><th>Client</th><th>Téléphone</th><
 function draw(){const r=rows();
  const n=bal('natcash'),m=bal('moncash');$('bn').textContent=f(n)+' HTG';$('bm').textContent=f(m)+' HTG';$('bt').textContent=f(n+m)+' HTG';
  $('bn').style.color=n<0?'#991b1b':'';$('bm').style.color=m<0?'#991b1b':'';
- ['natcash','moncash'].forEach(c=>{const x=r.filter(o=>o.compte==c);const ti=sum(x.filter(o=>o.type=='entree')),to=sum(x.filter(o=>o.type=='sortie'));
-  $('v-'+c).innerHTML=`<div class="kp"><div class="c"><div class="l">Balance ${A[c]}</div><div class="k">${f(ti-to)} HTG</div></div><div class="c"><div class="l">Total des entrées</div><div class="k2 in">${f(ti)}</div></div><div class="c"><div class="l">Total des retraits</div><div class="k2 out">${f(to)}</div></div></div><div class="c"><b>Dernières opérations ${A[c]}</b><div class="tw"><table><thead>${HEAD}</thead><tbody>${x.slice(-30).reverse().map(tr).join('')||'<tr><td>Aucune opération</td></tr>'}</tbody></table></div></div>`});
+ const blk=c=>{const x=r.filter(o=>o.compte==c);const ti=sum(x.filter(o=>o.type=='entree')),to=sum(x.filter(o=>o.type=='sortie'));
+  return `<h3 style="margin:0 0 8px">${A[c]}</h3><div class="kp"><div class="c"><div class="l">Balance ${A[c]}</div><div class="k">${f(ti-to)} HTG</div></div><div class="c"><div class="l">Total des entrées</div><div class="k2 in">${f(ti)}</div></div><div class="c"><div class="l">Total des retraits</div><div class="k2 out">${f(to)}</div></div></div><div class="c"><b>Dernières opérations ${A[c]}</b><div class="tw"><table><thead>${HEAD}</thead><tbody>${x.slice(-30).reverse().map(tr).join('')||'<tr><td>Aucune opération</td></tr>'}</tbody></table></div></div>`};
+ ['natcash','moncash'].forEach(c=>$('v-'+c).innerHTML=blk(c));$('v-comptes').innerHTML=blk('natcash')+blk('moncash');
  $('trl').innerHTML=r.filter(o=>o.kind=='transfert'&&o.type=='sortie').reverse().map(o=>`<tr><td>${esc(o.date)}</td><td>${A[o.compte]}</td><td>${esc(o.client.replace('Transfert vers ',''))}</td><td>${f(o.montant)}</td><td>${btns(o).replace(/<button class="sm" onclick="edit[^>]*>Modifier<\/button>/,'')}</td></tr>`).join('')||'<tr><td colspan="5">Aucun transfert</td></tr>';
  const h=rowsF();$('th').innerHTML=HEAD;$('t').innerHTML=h.map(tr).join('')}
 let CH=null;
