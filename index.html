@@ -36,7 +36,11 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="v hide" id="v-transferts"><div class="c"><b>Transfert entre mes comptes</b><div class="g"><div><label>De</label><select id="tf"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select></div><div><label>Vers</label><select id="tt"><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Date</label><input type="date" id="td"></div><div><label>Montant (HTG)</label><input type="number" id="tm" min="0" step="0.01"></div></div><button onclick="addTr()">Effectuer le transfert</button></div>
 <div class="c"><b>Transferts effectués</b><div class="tw"><table><thead><tr><th>Date</th><th>De</th><th>Vers</th><th>Montant</th><th></th></tr></thead><tbody id="trl"></tbody></table></div></div></div>
 
-<div class="v hide" id="v-comptes"></div>
+<div class="v hide" id="v-comptes">
+<div class="c"><b>Mon compte</b><div id="acc" style="margin-top:8px"></div></div>
+<div class="c"><b>Utilisateurs</b><div class="tw"><table><thead><tr><th>Email</th><th>Rôle</th><th></th></tr></thead><tbody id="ul"></tbody></table></div></div>
+<div class="c hide" id="adm"><b>Créer un compte</b><p class="l">Pour créer ou supprimer un compte employé, ouvrez Supabase, puis Authentication, puis Users. Un nouvel utilisateur reçoit automatiquement le rôle employé. Revenez ensuite ici pour le passer administrateur si besoin.</p></div>
+<div class="c"><button class="s" onclick="logout()">Se déconnecter</button></div></div>
 
 <div class="v hide" id="v-dash">
 <div class="c"><b>Tableau de bord</b><div class="fl"><div><label>Compte</label><select id="fc" onchange="dash()"><option value="">Tous les comptes</option><option value="natcash">NatCash</option><option value="moncash">MonCash</option></select></div><div><label>Du</label><input type="date" id="fd" onchange="dash()"></div><div><label>Au</label><input type="date" id="fa" onchange="dash()"></div><div><button class="x" onclick="$('fd').value='';$('fa').value='';$('fc').value='';dash()">Tout afficher</button></div></div></div>
@@ -48,33 +52,35 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="c"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap"><b>Historique</b><span><button class="x" onclick="csv()">CSV</button> <button onclick="xl()">Excel</button> <button class="s" onclick="pdf()">PDF</button></span></div>
 <div class="tw"><table><thead id="th"></thead><tbody id="t"></tbody></table></div></div></div>
 
-<div class="v hide" id="v-params"><div class="c"><b>Mon profil</b><div id="acc" style="margin-top:8px"></div></div>
-<div class="c"><b>Changer mon mot de passe</b><label>Nouveau mot de passe (6 caractères minimum)</label><input type="password" id="np"><button onclick="chpw()">Modifier</button></div>
-<div class="c"><b>Déconnexion</b><br><button class="x" onclick="logout()">Se déconnecter</button></div>
-<div class="c hide" id="adm"><b>Administrateur</b><p class="l">Pour créer ou supprimer un compte employé, ouvrez Supabase, puis Authentication, puis Users. Un nouvel utilisateur reçoit automatiquement le rôle employé.</p></div></div>
+<div class="v hide" id="v-params"><div class="c"><b>Changer mon mot de passe</b><label>Nouveau mot de passe (6 caractères minimum)</label><input type="password" id="np"><button onclick="chpw()">Modifier</button></div>
+<div class="c"><b>Déconnexion</b><br><button class="x" onclick="logout()">Se déconnecter</button></div></div>
 </div></div></div></div>
 <script>
 const SUPABASE_URL='https://jmqumprfoooggsutnixk.supabase.co', SUPABASE_KEY='sb_publishable_Qur4JKoTeakuFXxbxEJtrQ_2GEYuM-x';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let D=[],isAdmin=false;const $=id=>document.getElementById(id);
+let D=[],isAdmin=false,ME='';const $=id=>document.getElementById(id);
 const A={natcash:'NatCash',moncash:'MonCash'};
-const NAV=[['dash','Tableau de bord'],['entree','Entrée'],['retrait','Retrait'],['depot','Dépôt'],['transferts','Transferts'],['comptes','Comptes'],['natcash','NatCash',1],['moncash','MonCash',1],['hist','Historique'],['params','Paramètres']];
-$('nav').innerHTML=NAV.map(([k,v,u])=>`<button class="tb${u?' sub':''}" id="b-${k}" onclick="show('${k}')">${v}</button>`).join('');
+const NAV=[['dash','Tableau de bord'],['natcash','NatCash'],['moncash','MonCash'],['entree','Entrée'],['retrait','Retrait'],['depot','Dépôt'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
+$('nav').innerHTML=NAV.map(([k,v,u])=>`<button class="tb${u?' sub':''}" id="b-${k}" onclick="show('${k}')">${v}</button>`).join('')+'<button class="tb" style="margin-top:12px;background:#dc2626;color:#fff" onclick="logout()">Se déconnecter</button>';
 const f=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fp=n=>f(n).replace(/[\u202f\u00a0]/g,' ');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
 const sum=l=>l.reduce((s,o)=>s+ +o.montant,0);
-function show(n){NAV.forEach(([k])=>{$('v-'+k).classList.toggle('hide',k!=n);$('b-'+k).classList.toggle('on',k==n)});if(n=='dash')dash()}
+function show(n){NAV.forEach(([k])=>{$('v-'+k).classList.toggle('hide',k!=n);$('b-'+k).classList.toggle('on',k==n)});if(n=='dash')dash();if(n=='comptes')loadUsers()}
 async function login(){const{error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('pw').value});
  if(error){$('msg').textContent='Email ou mot de passe incorrect';return}start()}
 async function logout(){await sb.auth.signOut();location.reload()}
 async function start(){const{data:{user}}=await sb.auth.getUser();if(!user)return;
- const{data:p}=await sb.from('profiles').select('role').eq('id',user.id).single();isAdmin=p?.role==='admin';
+ const{data:p}=await sb.from('profiles').select('role').eq('id',user.id).single();isAdmin=p?.role==='admin';ME=user.id;
  $('who').innerHTML=esc(user.email)+' ('+(isAdmin?'admin':'employé')+')';
  $('login').classList.add('hide');$('app').classList.remove('hide');if(isAdmin)$('adm').classList.remove('hide');
  $('ed').value=$('sd').value=$('td').value=$('dd').value=today();
- $('acc').innerHTML='Email : <b>'+esc(user.email)+'</b><br>Rôle : <b>'+(isAdmin?'Administrateur':'Employé')+'</b>';show('dash');load()}
+ $('acc').innerHTML='Email : <b>'+esc(user.email)+'</b><br>Rôle : <b>'+(isAdmin?'Administrateur':'Employé')+'</b>';show('dash');load();loadUsers()}
+async function loadUsers(){const{data,error}=await sb.from('profiles').select('id,email,role').order('email');
+ if(error){$('ul').innerHTML='<tr><td colspan="3">Impossible de charger : '+esc(error.message)+'</td></tr>';return}
+ $('ul').innerHTML=data.map(u=>`<tr><td>${esc(u.email)}${u.id==ME?' (vous)':''}</td><td><b>${u.role=='admin'?'Administrateur':'Employé'}</b></td><td>${isAdmin&&u.id!=ME?`<button class="sm" onclick="setRole('${u.id}','${u.role=='admin'?'employe':'admin'}')">${u.role=='admin'?'Passer employé':'Passer administrateur'}</button>`:''}</td></tr>`).join('')}
+async function setRole(id,r){if(!confirm('Changer le rôle de cet utilisateur ?'))return;const{error}=await sb.from('profiles').update({role:r}).eq('id',id);if(error)return alert(error.message);loadUsers()}
 async function chpw(){const p=$('np').value;if(p.length<6)return alert('6 caractères minimum');const{error}=await sb.auth.updateUser({password:p});if(error)return alert(error.message);$('np').value='';alert('Mot de passe modifié')}
 async function load(){const{data,error}=await sb.from('operations').select('*').order('date').order('id');if(error)return alert(error.message);D=data;draw();dash()}
 function bal(c){return D.filter(o=>o.compte==c).reduce((s,o)=>s+(o.type=='entree'?+o.montant:-o.montant),0)}
@@ -113,7 +119,7 @@ function draw(){const r=rows();
  $('bn').style.color=n<0?'#991b1b':'';$('bm').style.color=m<0?'#991b1b':'';
  const blk=c=>{const x=r.filter(o=>o.compte==c);const ti=sum(x.filter(o=>o.type=='entree')),to=sum(x.filter(o=>o.type=='sortie'));
   return `<h3 style="margin:0 0 8px">${A[c]}</h3><div class="kp"><div class="c"><div class="l">Balance ${A[c]}</div><div class="k">${f(ti-to)} HTG</div></div><div class="c"><div class="l">Total des entrées</div><div class="k2 in">${f(ti)}</div></div><div class="c"><div class="l">Total des retraits</div><div class="k2 out">${f(to)}</div></div></div><div class="c"><b>Dernières opérations ${A[c]}</b><div class="tw"><table><thead>${HEAD}</thead><tbody>${x.slice(-30).reverse().map(tr).join('')||'<tr><td>Aucune opération</td></tr>'}</tbody></table></div></div>`};
- ['natcash','moncash'].forEach(c=>$('v-'+c).innerHTML=blk(c));$('v-comptes').innerHTML=blk('natcash')+blk('moncash');
+ ['natcash','moncash'].forEach(c=>$('v-'+c).innerHTML=blk(c));
  $('trl').innerHTML=r.filter(o=>o.kind=='transfert'&&o.type=='sortie').reverse().map(o=>`<tr><td>${esc(o.date)}</td><td>${A[o.compte]}</td><td>${esc(o.client.replace('Transfert vers ',''))}</td><td>${f(o.montant)}</td><td>${btns(o).replace(/<button class="sm" onclick="edit[^>]*>Modifier<\/button>/,'')}</td></tr>`).join('')||'<tr><td colspan="5">Aucun transfert</td></tr>';
  const h=rowsF();$('th').innerHTML=HEAD;$('t').innerHTML=h.map(tr).join('')}
 let CH=null;
