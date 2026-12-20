@@ -1,5 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi des transferts</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <style>
 body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1a2233}header{background:#0b2a5b;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
 .w{max-width:1050px;margin:auto;padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
@@ -8,6 +9,7 @@ label{display:block;font-size:13px;color:#556;margin-top:8px}input{width:100%;pa
 button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer}button.s{background:#dc2626}button.x{background:#475569}button.sm{margin:0 2px;padding:4px 8px;font-size:12px}
 .k{font-size:28px;font-weight:700}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}
 .in{color:#166534}.out{color:#991b1b}#login{max-width:360px;margin:60px auto}.hide{display:none}#msg{color:#b91c1c;font-size:13px}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}.kp .c{margin:0}.l{color:#667;font-size:13px}.k2{font-size:22px;font-weight:700}.fl{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.fl div{flex:1;min-width:140px}.cg{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:800px){.cg{grid-template-columns:1fr}}
 </style></head><body>
 <header><span>Suivi des entrées et sorties (HTG)</span><span id="who"></span></header>
 <div class="w">
@@ -15,6 +17,9 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <button onclick="login()">Se connecter</button><div id="msg"></div></div>
 <div id="app" class="hide">
 <div class="c"><div style="color:#667;font-size:13px">Balance actuelle</div><div class="k" id="bal">0 HTG</div></div>
+<div class="c"><b>Tableau de bord</b><div class="fl"><div><label>Du</label><input type="date" id="fd" onchange="dash()"></div><div><label>Au</label><input type="date" id="fa" onchange="dash()"></div><div><button class="x" onclick="$('fd').value='';$('fa').value='';dash()">Tout afficher</button></div></div></div>
+<div class="kp"><div class="c"><div class="l">Total des entrées</div><div class="k2 in" id="kin">0</div></div><div class="c"><div class="l">Total des sorties</div><div class="k2 out" id="kout">0</div></div><div class="c"><div class="l">Solde de la période</div><div class="k2" id="knet">0</div></div><div class="c"><div class="l">Nombre de sorties</div><div class="k2" id="kn">0</div></div><div class="c"><div class="l">Moyenne par sortie</div><div class="k2" id="kavg">0</div></div></div>
+<div class="cg"><div class="c"><b>Entrées et sorties par jour</b><canvas id="ch1" height="130"></canvas></div><div class="c"><b>Meilleurs clients (sorties)</b><table><tbody id="top"></tbody></table></div></div>
 <div class="g">
 <div class="c"><b>Entrée</b><label>Date</label><input type="date" id="ed"><label>Montant (HTG)</label><input type="number" id="emt" min="0" step="0.01"><button onclick="addIn()">Ajouter l'entrée</button></div>
 <div class="c"><b>Sortie</b><label>Date</label><input type="date" id="sd"><label>Client</label><input id="sc"><label>Téléphone</label><input id="st" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="sm" min="0" step="0.01"><button class="s" onclick="addOut()">Ajouter la sortie</button></div>
@@ -36,7 +41,7 @@ async function start(){const{data:{user}}=await sb.auth.getUser();if(!user)retur
  $('who').innerHTML=esc(user.email)+' ('+(isAdmin?'admin':'employé')+') <button class="x sm" onclick="logout()">Quitter</button>';
  $('login').classList.add('hide');$('app').classList.remove('hide');$('actH').textContent=isAdmin?'Actions':'';
  $('ed').value=$('sd').value=new Date().toISOString().slice(0,10);load()}
-async function load(){const{data,error}=await sb.from('operations').select('*').order('date').order('id');if(error)return alert(error.message);D=data;draw()}
+async function load(){const{data,error}=await sb.from('operations').select('*').order('date').order('id');if(error)return alert(error.message);D=data;draw();dash()}
 async function addIn(){const m=parseFloat($('emt').value);if(!$('ed').value||!(m>0))return alert('Date et montant requis');
  const{error}=await sb.from('operations').insert({date:$('ed').value,type:'entree',client:'ENTRÉE (dépôt)',montant:m});if(error)return alert(error.message);$('emt').value='';load()}
 async function addOut(){const m=parseFloat($('sm').value);if(!$('sd').value||!$('sc').value||!$('st').value||!(m>0))return alert('Tous les champs sont requis');
@@ -48,6 +53,17 @@ async function edit(id){const o=D.find(x=>x.id===id);const d=prompt('Date (AAAA-
  const m=parseFloat(prompt('Montant (HTG)',o.montant));if(!(m>0))return;
  const{error}=await sb.from('operations').update({date:d,client:c,telephone:t,montant:m}).eq('id',id);if(error)return alert(error.message);load()}
 async function del(id){if(!confirm('Supprimer cette opération ?'))return;const{error}=await sb.from('operations').delete().eq('id',id);if(error)return alert(error.message);load()}
+
+let CH=null;
+function dash(){const a=$('fd').value,b=$('fa').value;const X=D.filter(o=>(!a||o.date>=a)&&(!b||o.date<=b));
+ const I=X.filter(o=>o.type=='entree'),O=X.filter(o=>o.type=='sortie');const sum=l=>l.reduce((s,o)=>s+ +o.montant,0);
+ const ti=sum(I),to=sum(O);$('kin').textContent=f(ti);$('kout').textContent=f(to);$('knet').textContent=f(ti-to);$('knet').style.color=ti-to<0?'#991b1b':'#166534';
+ $('kn').textContent=O.length;$('kavg').textContent=f(O.length?to/O.length:0);
+ const days=[...new Set(X.map(o=>o.date))].sort();
+ const di=days.map(d=>sum(I.filter(o=>o.date==d))),dout=days.map(d=>sum(O.filter(o=>o.date==d)));
+ if(CH)CH.destroy();CH=new Chart($('ch1'),{type:'bar',data:{labels:days,datasets:[{label:'Entrées',data:di,backgroundColor:'#16a34a'},{label:'Sorties',data:dout,backgroundColor:'#dc2626'}]},options:{responsive:true}});
+ const m={};O.forEach(o=>{const k=(o.client||'')+' '+(o.telephone||'');m[k]=(m[k]||0)+ +o.montant});
+ $('top').innerHTML=Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${f(v)}</td></tr>`).join('')||'<tr><td>Aucune sortie</td></tr>'}
 function rows(){let b=0;return D.map(o=>{b+=o.type=='entree'?+o.montant:-o.montant;return{...o,b}})}
 function draw(){const r=rows();$('t').innerHTML=r.map(o=>`<tr><td>${esc(o.date)}</td><td>${o.type=='entree'?'<b class="in">'+esc(o.client)+'</b>':esc(o.client)}</td><td>${esc(o.telephone)}</td><td class="${o.type=='entree'?'in':'out'}">${o.type=='entree'?'+':'-'}${f(o.montant)}</td><td>${f(o.b)}</td><td>${isAdmin?`<button class="sm" onclick="edit(${o.id})">Modifier</button><button class="sm s" onclick="del(${o.id})">Supprimer</button>`:''}</td></tr>`).join('');
  const B=r.length?r[r.length-1].b:0;$('bal').textContent=f(B)+' HTG';$('bal').style.color=B<0?'#991b1b':'#1a2233'}
