@@ -1,0 +1,31 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi des transferts</title>
+<style>
+body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1a2233}header{background:#0b2a5b;color:#fff;padding:16px 24px;font-size:20px}
+.w{max-width:1000px;margin:auto;padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.c{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0001;margin-bottom:16px}
+label{display:block;font-size:13px;color:#556;margin-top:8px}input{width:100%;padding:8px;border:1px solid #ccd;border-radius:8px;box-sizing:border-box}
+button{margin-top:12px;padding:10px 16px;border:0;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer}button.s{background:#dc2626}button.x{background:#475569}
+.k{font-size:28px;font-weight:700}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}
+.in{color:#166534}.out{color:#991b1b}
+</style></head><body><header>Suivi des entrées et sorties (HTG)</header><div class="w">
+<div class="c"><div style="color:#667;font-size:13px">Balance actuelle</div><div class="k" id="bal">0 HTG</div></div>
+<div class="g">
+<div class="c"><b>Entrée</b><label>Date</label><input type="date" id="ed"><label>Montant (HTG)</label><input type="number" id="em" min="0" step="0.01"><button onclick="addIn()">Ajouter l'entrée</button></div>
+<div class="c"><b>Sortie</b><label>Date</label><input type="date" id="sd"><label>Client</label><input id="sc"><label>Téléphone</label><input id="st" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="sm" min="0" step="0.01"><button class="s" onclick="addOut()">Ajouter la sortie</button></div>
+</div>
+<div class="c"><div style="display:flex;justify-content:space-between;align-items:center"><b>Sorties : Date | Client | Téléphone | Montant | Balance</b><span><button class="x" onclick="csv()">Exporter CSV</button> <button class="x" onclick="reset()">Effacer</button></span></div>
+<table><thead><tr><th>Date</th><th>Client</th><th>Téléphone</th><th>Montant</th><th>Balance</th></tr></thead><tbody id="t"></tbody></table></div>
+</div><script>
+let D=JSON.parse(localStorage.getItem('ops')||'[]');const f=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function save(){D.sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id);localStorage.setItem('ops',JSON.stringify(D));draw()}
+function addIn(){const d=ed.value,m=parseFloat(em.value);if(!d||!(m>0))return alert('Date et montant requis');D.push({id:Date.now(),type:'in',date:d,client:'(Entrée)',tel:'',m});em.value='';save()}
+function addOut(){const d=sd.value,m=parseFloat(sm.value);if(!d||!sc.value||!st.value||!(m>0))return alert('Tous les champs sont requis');
+let b=D.reduce((s,o)=>s+(o.type=='in'?o.m:-o.m),0);if(m>b&&!confirm('Montant supérieur à la balance. Continuer ?'))return;
+D.push({id:Date.now(),type:'out',date:d,client:sc.value,tel:st.value,m});sc.value=st.value=sm.value='';save()}
+function rows(){let b=0;return D.map(o=>{b+=o.type=='in'?o.m:-o.m;return{...o,b}})}
+function draw(){const r=rows();t.innerHTML=r.map(o=>`<tr><td>${o.date}</td><td>${o.client}</td><td>${o.tel}</td><td class="${o.type}">${o.type=='in'?'+':'-'}${f(o.m)}</td><td>${f(o.b)}</td></tr>`).join('');bal.textContent=f(r.length?r[r.length-1].b:0)+' HTG'}
+function csv(){const l=['Date;Client;Telephone;Montant;Balance',...rows().map(o=>[o.date,o.client,o.tel,(o.type=='in'?'':'-')+o.m,o.b].join(';'))];
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+l.join('\n')],{type:'text/csv'}));a.download='operations.csv';a.click()}
+function reset(){if(confirm('Tout effacer ?')){D=[];save()}}
+ed.value=sd.value=new Date().toISOString().slice(0,10);draw();
+</script></body></html>
