@@ -27,7 +27,7 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="v hide" id="v-natcash"></div>
 <div class="v hide" id="v-moncash"></div>
 
-<div class="v hide" id="v-entree"><div class="c"><b>Entrée</b><label>Compte</label><select id="ec"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="ed"><label>Montant (HTG)</label><input type="number" id="emt" min="0" step="0.01"><button onclick="addIn()">Ajouter l'entrée</button></div></div>
+<div class="v hide" id="v-entree"><div class="c"><b>Recharge</b><label>Compte</label><select id="ec"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="ed"><label>Montant (HTG)</label><input type="number" id="emt" min="0" step="0.01"><button onclick="addIn()">Enregistrer la recharge</button></div></div>
 
 <div class="v hide" id="v-depot"><div class="c"><b>Dépôt</b><label>Compte</label><select id="dc"><option value="moncash">MonCash</option><option value="natcash">NatCash</option></select><label>Date</label><input type="date" id="dd"><label>Client</label><input id="dcl"><label>Téléphone</label><input id="dt" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="dm" min="0" step="0.01"><button onclick="addDep()">Enregistrer le dépôt</button></div></div>
 
@@ -60,7 +60,7 @@ const SUPABASE_URL='https://jmqumprfoooggsutnixk.supabase.co', SUPABASE_KEY='sb_
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let D=[],isAdmin=false,ME='';const $=id=>document.getElementById(id);
 const A={natcash:'NatCash',moncash:'MonCash'};
-const NAV=[['dash','Tableau de bord'],['natcash','NatCash'],['moncash','MonCash'],['entree','Entrée'],['retrait','Retrait'],['depot','Dépôt'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
+const NAV=[['dash','Tableau de bord'],['natcash','NatCash'],['moncash','MonCash'],['entree','Recharge'],['retrait','Retrait'],['depot','Dépôt'],['transferts','Transferts'],['comptes','Comptes'],['hist','Historique'],['params','Paramètres']];
 $('nav').innerHTML=NAV.map(([k,v,u])=>`<button class="tb${u?' sub':''}" id="b-${k}" onclick="show('${k}')">${v}</button>`).join('')+'<button class="tb" style="margin-top:12px;background:#dc2626;color:#fff" onclick="logout()">Se déconnecter</button>';
 const f=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fp=n=>f(n).replace(/[\u202f\u00a0]/g,' ');
@@ -85,7 +85,7 @@ async function chpw(){const p=$('np').value;if(p.length<6)return alert('6 caract
 async function load(){const{data,error}=await sb.from('operations').select('*').order('date').order('id');if(error)return alert(error.message);D=data;draw();dash()}
 function bal(c){return D.filter(o=>o.compte==c).reduce((s,o)=>s+(o.type=='entree'?+o.montant:-o.montant),0)}
 async function addIn(){const m=parseFloat($('emt').value);if(!$('ed').value||!(m>0))return alert('Date et montant requis');
- const{error}=await sb.from('operations').insert({date:$('ed').value,type:'entree',compte:$('ec').value,client:'ENTRÉE (dépôt)',montant:m});if(error)return alert(error.message);$('emt').value='';load();alert('Entrée enregistrée')}
+ const{error}=await sb.from('operations').insert({date:$('ed').value,type:'entree',compte:$('ec').value,client:'RECHARGE',montant:m});if(error)return alert(error.message);$('emt').value='';load();alert('Recharge enregistrée')}
 async function addDep(){const m=parseFloat($('dm').value);if(!$('dd').value||!$('dcl').value||!$('dt').value||!(m>0))return alert('Tous les champs sont requis');
  const{error}=await sb.from('operations').insert({date:$('dd').value,type:'entree',compte:$('dc').value,client:$('dcl').value,telephone:$('dt').value,montant:m,kind:'depot'});if(error)return alert(error.message);
  $('dcl').value=$('dt').value=$('dm').value='';load();alert('Dépôt enregistré')}
