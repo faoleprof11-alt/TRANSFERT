@@ -1,6 +1,9 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi des transferts</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@3.0.4/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.7/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
 body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1a2233}header{background:#0b2a5b;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
 .w{max-width:1050px;margin:auto;padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
@@ -24,7 +27,7 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="c"><b>Entrée</b><label>Date</label><input type="date" id="ed"><label>Montant (HTG)</label><input type="number" id="emt" min="0" step="0.01"><button onclick="addIn()">Ajouter l'entrée</button></div>
 <div class="c"><b>Sortie</b><label>Date</label><input type="date" id="sd"><label>Client</label><input id="sc"><label>Téléphone</label><input id="st" placeholder="509XXXXXXXX"><label>Montant (HTG)</label><input type="number" id="sm" min="0" step="0.01"><button class="s" onclick="addOut()">Ajouter la sortie</button></div>
 </div>
-<div class="c"><div style="display:flex;justify-content:space-between;align-items:center"><b>Opérations</b><button class="x" onclick="csv()">Exporter CSV</button></div>
+<div class="c"><div style="display:flex;justify-content:space-between;align-items:center"><b>Opérations</b><span><button class="x" onclick="csv()">CSV</button> <button onclick="xl()">Excel</button> <button class="s" onclick="pdf()">PDF</button></span></div>
 <table><thead><tr><th>Date</th><th>Client</th><th>Téléphone</th><th>Montant</th><th>Balance</th><th id="actH"></th></tr></thead><tbody id="t"></tbody></table></div>
 </div></div>
 <script>
@@ -64,6 +67,22 @@ function dash(){const a=$('fd').value,b=$('fa').value;const X=D.filter(o=>(!a||o
  if(CH)CH.destroy();CH=new Chart($('ch1'),{type:'bar',data:{labels:days,datasets:[{label:'Entrées',data:di,backgroundColor:'#16a34a'},{label:'Sorties',data:dout,backgroundColor:'#dc2626'}]},options:{responsive:true}});
  const m={};O.forEach(o=>{const k=(o.client||'')+' '+(o.telephone||'');m[k]=(m[k]||0)+ +o.montant});
  $('top').innerHTML=Object.entries(m).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${f(v)}</td></tr>`).join('')||'<tr><td>Aucune sortie</td></tr>'}
+
+function rowsF(){const a=$('fd').value,b=$('fa').value;return rows().filter(o=>(!a||o.date>=a)&&(!b||o.date<=b))}
+function per(){const a=$('fd').value,b=$('fa').value;return a||b?'Période : '+(a||'début')+' au '+(b||'aujourd\'hui'):'Toutes les opérations'}
+function xl(){const r=rowsF();if(!r.length)return alert('Aucune donnée à exporter');
+ const data=r.map(o=>({Date:o.date,Client:o.client,Telephone:o.telephone||'',Montant:(o.type=='entree'?1:-1)*+o.montant,Balance:o.b}));
+ const ws=XLSX.utils.json_to_sheet(data);ws['!cols']=[{wch:12},{wch:28},{wch:16},{wch:16},{wch:16}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Operations');XLSX.writeFile(wb,'operations_'+new Date().toISOString().slice(0,10)+'.xlsx')}
+const fp=n=>f(n).replace(/[\u202f\u00a0]/g,' ');
+function pdf(){const r=rowsF();if(!r.length)return alert('Aucune donnée à exporter');
+ const doc=new jspdf.jsPDF();const ti=r.filter(o=>o.type=='entree').reduce((s,o)=>s+ +o.montant,0),to=r.filter(o=>o.type=='sortie').reduce((s,o)=>s+ +o.montant,0);
+ doc.setFontSize(16);doc.text('Rapport des opérations (HTG)',14,16);doc.setFontSize(10);
+ doc.text(per()+' - Généré le '+new Date().toLocaleDateString('fr-FR'),14,23);
+ doc.text('Entrées : '+fp(ti)+'   Sorties : '+fp(to)+'   Solde : '+fp(ti-to)+' HTG',14,29);
+ const opt={startY:34,head:[['Date','Client','Téléphone','Montant','Balance']],body:r.map(o=>[o.date,o.client,o.telephone||'',(o.type=='entree'?'+':'-')+fp(o.montant),fp(o.b)]),styles:{fontSize:9},headStyles:{fillColor:[11,42,91]},columnStyles:{3:{halign:'right'},4:{halign:'right'}}};
+ if(typeof autoTable==='function')autoTable(doc,opt);else doc.autoTable(opt);
+ doc.save('operations_'+new Date().toISOString().slice(0,10)+'.pdf')}
 function rows(){let b=0;return D.map(o=>{b+=o.type=='entree'?+o.montant:-o.montant;return{...o,b}})}
 function draw(){const r=rows();$('t').innerHTML=r.map(o=>`<tr><td>${esc(o.date)}</td><td>${o.type=='entree'?'<b class="in">'+esc(o.client)+'</b>':esc(o.client)}</td><td>${esc(o.telephone)}</td><td class="${o.type=='entree'?'in':'out'}">${o.type=='entree'?'+':'-'}${f(o.montant)}</td><td>${f(o.b)}</td><td>${isAdmin?`<button class="sm" onclick="edit(${o.id})">Modifier</button><button class="sm s" onclick="del(${o.id})">Supprimer</button>`:''}</td></tr>`).join('');
  const B=r.length?r[r.length-1].b:0;$('bal').textContent=f(B)+' HTG';$('bal').style.color=B<0?'#991b1b':'#1a2233'}
