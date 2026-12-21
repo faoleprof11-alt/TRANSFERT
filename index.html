@@ -39,7 +39,7 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="v hide" id="v-comptes">
 <div class="c"><b>Mon compte</b><div id="acc" style="margin-top:8px"></div></div>
 <div class="c"><b>Utilisateurs</b><div class="tw"><table><thead><tr><th>Email</th><th>Rôle</th><th></th></tr></thead><tbody id="ul"></tbody></table></div></div>
-<div class="c hide" id="adm"><b>Créer un compte</b><p class="l">Pour créer ou supprimer un compte employé, ouvrez Supabase, puis Authentication, puis Users. Un nouvel utilisateur reçoit automatiquement le rôle employé. Revenez ensuite ici pour le passer administrateur si besoin.</p></div>
+<div class="c hide" id="adm"><b>Créer un compte utilisateur</b><div class="g"><div><label>Email</label><input id="nu" type="email" placeholder="employe@exemple.com"></div><div><label>Mot de passe (6 caractères minimum)</label><input id="npw" type="text"></div><div><label>Rôle</label><select id="nr"><option value="employe">Employé</option><option value="admin">Administrateur</option></select></div></div><button onclick="createUser()">Créer le compte</button><p class="l" id="nmsg"></p></div>
 <div class="c"><button class="s" onclick="logout()">Se déconnecter</button></div></div>
 
 <div class="v hide" id="v-dash">
@@ -82,6 +82,13 @@ async function start(){const{data:{user}}=await sb.auth.getUser();if(!user)retur
 async function loadUsers(){const{data,error}=await sb.from('profiles').select('id,email,role').order('email');
  if(error){$('ul').innerHTML='<tr><td colspan="3">Impossible de charger : '+esc(error.message)+'</td></tr>';return}
  $('ul').innerHTML=data.map(u=>`<tr><td>${esc(u.email)}${u.id==ME?' (vous)':''}</td><td><b>${u.role=='admin'?'Administrateur':'Employé'}</b></td><td>${isAdmin&&u.id!=ME?`<button class="sm" onclick="setRole('${u.id}','${u.role=='admin'?'employe':'admin'}')">${u.role=='admin'?'Passer employé':'Passer administrateur'}</button>`:''}</td></tr>`).join('')}
+async function createUser(){const email=$('nu').value.trim(),password=$('npw').value,role=$('nr').value;
+ if(!email||password.length<6)return alert('Email et mot de passe (6 caractères minimum) requis');
+ if(!confirm('Créer le compte '+email+' ('+(role=='admin'?'administrateur':'employé')+') ?'))return;
+ $('nmsg').textContent='Création en cours...';
+ const{data,error}=await sb.functions.invoke('create-user',{body:{email,password,role}});
+ if(error||data?.error){let m=data?.error||error.message;try{if(error?.context){const j=await error.context.json();if(j?.error)m=j.error}}catch(e){}$('nmsg').textContent='Erreur : '+m;return}
+ $('nmsg').textContent='Compte créé : '+email;$('nu').value=$('npw').value='';loadUsers()}
 async function setRole(id,r){if(!confirm('Changer le rôle de cet utilisateur ?'))return;const{error}=await sb.from('profiles').update({role:r}).eq('id',id);if(error)return alert(error.message);loadUsers()}
 async function chpw(){const p=$('np').value;if(p.length<6)return alert('6 caractères minimum');const{error}=await sb.auth.updateUser({password:p});if(error)return alert(error.message);$('np').value='';alert('Mot de passe modifié')}
 async function load(){const{data,error}=await sb.from('operations').select('*').order('date').order('id');if(error)return alert(error.message);D=data;draw();dash()}
