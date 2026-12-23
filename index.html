@@ -34,6 +34,11 @@ th{background:#f0f3f9}
 .msg{padding:8px;border-radius:6px;margin-top:8px;font-size:14px}
 .ok{background:#dff5e7}.err{background:#fde3e3}
 .hidden{display:none}
+.modal{display:none;position:fixed;inset:0;background:#0007;z-index:9;align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:10px;padding:16px;width:min(440px,94vw);max-height:90vh;overflow:auto}
+.chk label{display:flex;gap:8px;align-items:center;margin:6px 0;font-size:15px}
+.chk input{width:auto}
 </style>
 </head>
 <body>
@@ -45,13 +50,22 @@ th{background:#f0f3f9}
 <div id="lmsg"></div>
 </section>
 <section id="app" class="hidden">
-<header><h1>FAOENR</h1><div><span id="who"></span> <button class="btn sec sm" onclick="logout()">Déconnexion</button></div></header>
+<header><h1>FAOENR</h1><div><span id="who"></span> <button class="btn sm" onclick="openExp()">Exporter</button> <button class="btn sec sm" onclick="logout()">Déconnexion</button></div></header>
 <nav id="nav"></nav>
 <main id="view"></main>
 </section>
+<div id="exp" class="modal"><div class="box">
+<h3>Exporter</h3>
+<div class="row"><div><label>Du</label><input type="date" id="e_from"></div><div><label>Au</label><input type="date" id="e_to"></div></div>
+<label>Que voulez-vous inclure ?</label>
+<div class="chk" id="e_list"></div>
+<button class="btn" onclick="runExp('xlsx')">Excel</button>
+<button class="btn" onclick="runExp('pdf')">PDF</button>
+<button class="btn sec" onclick="closeExp()">Annuler</button>
+</div></div>
 <script>
 const SB_URL='https://jmqumprfoooggsutnixk.supabase.co';
-const SB_KEY='sb_publishable_Qur4JKoTeakuFXxbxEJtrQ_2GEYuM-x';
+const SB_KEY='COLLER_ICI_LA_CLE_PUBLISHABLE';
 const FN_NAME='hyper-service';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 const ACC=['NatCash','MonCash'];
@@ -99,9 +113,9 @@ function show(t){
   const v=$('#view');
   if(t==='dash')v.innerHTML=dash();
   else if(ACC.includes(t))v.innerHTML=accView(t);
-  else if(t==='recharge')v.innerHTML=opForm('recharge','Recharge','sortie');
-  else if(t==='retrait')v.innerHTML=opForm('retrait','Retrait','sortie');
-  else if(t==='depot')v.innerHTML=opForm('depot','Dépôt','entree');
+  else if(t==='recharge')v.innerHTML=opForm('recharge','Recharge','entree');
+  else if(t==='retrait')v.innerHTML=opForm('retrait','Retrait','entree');
+  else if(t==='depot')v.innerHTML=opForm('depot','Dépôt','sortie');
   else if(t==='transfert')v.innerHTML=trForm();
   else if(t==='comptes'){v.innerHTML='<div class="card">Chargement...</div>';comptes()}
   else if(t==='hist'){v.innerHTML=histView();hist()}
@@ -253,6 +267,59 @@ async function chPass(){
   const p=$('#p_pass').value;if(p.length<6)return flash('p_msg',false,'6 caractères minimum.');
   const {error}=await sb.auth.updateUser({password:p});
   flash('p_msg',!error,error?error.message:'Mot de passe modifié.');
+}
+const EXPITEMS=[['res','Résumé des soldes'],['all','Toutes les opérations'],['NatCash','NatCash'],['MonCash','MonCash'],['recharge','Recharge'],['retrait','Retrait'],['depot','Dépôt'],['transfert','Transferts']];
+function openExp(){
+  $('#e_from').value='';$('#e_to').value=today();
+  $('#e_list').innerHTML=EXPITEMS.map(x=>'<label><input type="checkbox" id="e_'+x[0]+'"'+(x[0]==='res'||x[0]==='all'?' checked':'')+'> '+x[1]+'</label>').join('');
+  $('#exp').classList.add('show');
+}
+function closeExp(){$('#exp').classList.remove('show')}
+const xRows=l=>l.map(r=>[r.date,r.account,r.type==='entree'?'Entrée':'Sortie',catName(r.category),Number(r.amount),r.note||'',r.created_by_email||'']);
+function xSumm(list){
+  const body=ACC.map(a=>{const l=list.filter(r=>r.account===a);return [a,sum(l,'entree'),sum(l,'sortie'),sum(l,'entree')-sum(l,'sortie'),bal(a)]});
+  body.push(['TOTAL',sum(list,'entree'),sum(list,'sortie'),sum(list,'entree')-sum(list,'sortie'),ACC.reduce((s,a)=>s+bal(a),0)]);
+  return body;
+}
+const SUMHEAD=['Compte','Entrées (HTG)','Sorties (HTG)','Net période (HTG)','Solde actuel (HTG)'];
+function expSections(){
+  const f=$('#e_from').value,t=$('#e_to').value;
+  const base=tx.filter(r=>(!f||r.date>=f)&&(!t||r.date<=t));
+  const out=[];
+  EXPITEMS.forEach(x=>{
+    const k=x[0];
+    if(!$('#e_'+k).checked)return;
+    if(k==='res')out.push({name:x[1],head:SUMHEAD,rows:xSumm(base),sum:true});
+    else{
+      const l=k==='all'?base:ACC.includes(k)?base.filter(r=>r.account===k):base.filter(r=>r.category===k);
+      out.push({name:x[1],head:HEAD,rows:xRows(l)});
+    }
+  });
+  return out;
+}
+function runExp(kind){
+  const secs=expSections();
+  if(!secs.length)return alert('Cochez au moins un élément.');
+  const f=$('#e_from').value,t=$('#e_to').value;
+  if(kind==='xlsx'){
+    const wb=XLSX.utils.book_new();
+    secs.forEach(s=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([s.head].concat(s.rows)),s.name.slice(0,31)));
+    XLSX.writeFile(wb,'FAOENR_export_'+today()+'.xlsx');
+  }else{
+    const doc=new window.jspdf.jsPDF({orientation:'landscape'});
+    doc.setFontSize(16);doc.text('FAOENR - Export',14,14);
+    doc.setFontSize(10);doc.text('Période : '+(f||'début')+' au '+(t||'aujourd\'hui')+'  |  Édité le '+today(),14,21);
+    let y=28;
+    secs.forEach(s=>{
+      if(y>170){doc.addPage();y=15}
+      doc.setFontSize(12);doc.text(s.name,14,y);
+      const body=s.rows.map(r=>s.sum?r.map((v,i)=>i?fmt(v):v):r.map((v,i)=>i===4?fmt(v):v));
+      doc.autoTable({head:[s.head],body:body,startY:y+3,styles:{fontSize:8}});
+      y=doc.lastAutoTable.finalY+10;
+    });
+    doc.save('FAOENR_export_'+today()+'.pdf');
+  }
+  closeExp();
 }
 init();
 </script>
