@@ -15,8 +15,14 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}.kp .c{margin:0}.l{color:#667;font-size:13px}.k2{font-size:22px;font-weight:700}.fl{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.fl div{flex:1;min-width:140px}.cg{display:grid;grid-template-columns:2fr 1fr;gap:16px}@media(max-width:800px){.cg{grid-template-columns:1fr}}
 .lay{display:flex;gap:16px;align-items:flex-start}.nav{display:flex;flex-direction:column;gap:6px;width:200px;flex:none;position:sticky;top:8px}.nav .tb{margin:0;width:100%;text-align:left;background:#e2e8f0;color:#1a2233}.nav .tb.sub{padding-left:28px;font-size:13px}.nav .tb.on{background:#0b2a5b;color:#fff}.main{flex:1;min-width:0}@media(max-width:800px){.lay{flex-direction:column}.nav{width:100%;display:grid;grid-template-columns:1fr 1fr;position:static}}
 .tw{overflow-x:auto}
+.modal{display:none;position:fixed;inset:0;background:#0007;z-index:99;align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:12px;padding:18px;width:min(440px,94vw);max-height:90vh;overflow:auto}
+.chk label{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:15px;color:#1a2233}
+.chk input{width:auto}
+header button{margin:0 0 0 10px}
 </style></head><body>
-<header><span>FAOENR</span><span id="who"></span></header>
+<header><span>FAOENR</span><span><span id="who"></span><button class="sm" style="background:#fff;color:#0b2a5b" onclick="openExp()">Exporter</button></span></header>
 <div class="w">
 <div id="login" class="c"><b>Connexion</b><label>Email</label><input id="em" type="email"><label>Mot de passe</label><input id="pw" type="password">
 <button onclick="login()">Se connecter</button><div id="msg"></div></div>
@@ -55,6 +61,15 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 <div class="v hide" id="v-params"><div class="c"><b>Changer mon mot de passe</b><label>Nouveau mot de passe (6 caractères minimum)</label><input type="password" id="np"><button onclick="chpw()">Modifier</button></div>
 <div class="c"><b>Déconnexion</b><br><button class="x" onclick="logout()">Se déconnecter</button></div></div>
 </div></div></div></div>
+
+<div id="exp" class="modal"><div class="box">
+<b style="font-size:18px">Exporter</b>
+<div class="fl"><div><label>Du</label><input type="date" id="e_from"></div><div><label>Au</label><input type="date" id="e_to"></div></div>
+<label style="margin-top:14px">Que voulez-vous inclure ?</label>
+<div class="chk" id="e_list"></div>
+<button onclick="runExp('xlsx')">Excel</button> <button class="s" onclick="runExp('pdf')">PDF</button> <button class="x" onclick="closeExp()">Annuler</button>
+</div></div>
+
 <script>
 const SUPABASE_URL='https://jmqumprfoooggsutnixk.supabase.co', SUPABASE_KEY='sb_publishable_Qur4JKoTeakuFXxbxEJtrQ_2GEYuM-x';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -86,7 +101,7 @@ async function createUser(){const email=$('nu').value.trim(),password=$('npw').v
  if(!email||password.length<6)return alert('Email et mot de passe (6 caractères minimum) requis');
  if(!confirm('Créer le compte '+email+' ('+(role=='admin'?'administrateur':'employé')+') ?'))return;
  $('nmsg').textContent='Création en cours...';
- const{data,error}=await sb.functions.invoke('create-user',{body:{email,password,role}});
+ const{data,error}=await sb.functions.invoke('hyper-service',{body:{email,password,role}});
  if(error||data?.error){let m=data?.error||error.message;try{if(error?.context){const j=await error.context.json();if(j?.error)m=j.error}}catch(e){}$('nmsg').textContent='Erreur : '+m;return}
  $('nmsg').textContent='Compte créé : '+email;$('nu').value=$('npw').value='';loadUsers()}
 async function setRole(id,r){if(!confirm('Changer le rôle de cet utilisateur ?'))return;const{error}=await sb.from('profiles').update({role:r}).eq('id',id);if(error)return alert(error.message);loadUsers()}
@@ -157,5 +172,59 @@ function pdf(){const r=rowsF();if(!r.length)return alert('Aucune donnée à expo
 function csv(){const r=rowsF();if(!r.length)return alert('Aucune donnée à exporter');const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
  const l=['Date;Compte;Client;Telephone;Montant;Commission;Balance',...r.map(o=>[o.date,A[o.compte],q(o.client),q(o.telephone),(o.type=='entree'?'':'-')+o.montant,+o.commission||0,o.b].join(';'))];
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+l.join('\n')],{type:'text/csv'}));a.download='operations.csv';a.click()}
+
+const EXPITEMS=[['res','Résumé des soldes'],['all','Toutes les opérations'],['natcash','NatCash'],['moncash','MonCash'],['recharge','Recharge'],['retrait','Retrait'],['depot','Dépôt'],['transfert','Transferts']];
+function openExp(){
+ $('e_from').value='';$('e_to').value=today();
+ $('e_list').innerHTML=EXPITEMS.map(x=>'<label><input type="checkbox" id="e_'+x[0]+'"'+(x[0]=='res'||x[0]=='all'?' checked':'')+'> '+x[1]+'</label>').join('');
+ $('exp').classList.add('show')}
+function closeExp(){$('exp').classList.remove('show')}
+const kindOf=o=>o.kind=='depot'?'Dépôt':o.kind=='retrait'?'Retrait':o.kind=='transfert'?'Transfert':'Recharge';
+const XHEAD=['Date','Compte','Opération','Client','Téléphone','Montant (HTG)','Commission (HTG)','Balance (HTG)'];
+const xRows=l=>l.map(o=>[o.date,A[o.compte]||o.compte,kindOf(o),o.client||'',o.telephone||'',(o.type=='entree'?1:-1)*+o.montant,+o.commission||0,o.b]);
+const SHEAD=['Compte','Recharges','Retraits (+)','Dépôts (-)','Commissions','Transferts (net)','Solde période','Solde actuel'];
+function xSumm(base){
+ const line=(name,l,cur)=>{
+  const rec=sum(l.filter(o=>o.type=='entree'&&o.kind!='retrait'&&o.kind!='transfert'));
+  const ret=sum(l.filter(o=>o.kind=='retrait'));
+  const dep=sum(l.filter(o=>o.kind=='depot'));
+  const trn=sum(l.filter(o=>o.kind=='transfert'&&o.type=='entree'))-sum(l.filter(o=>o.kind=='transfert'&&o.type=='sortie'));
+  return [name,rec,ret,dep,sumC(l),trn,l.reduce((s,o)=>s+eff(o),0),cur]};
+ const out=Object.keys(A).map(c=>line(A[c],base.filter(o=>o.compte==c),bal(c)));
+ out.push(['TOTAL',...[1,2,3,4,5,6,7].map(i=>out.reduce((s,r)=>s+r[i],0))]);
+ return out}
+function expSections(){
+ const a=$('e_from').value,b=$('e_to').value;
+ const base=rows().filter(o=>(!a||o.date>=a)&&(!b||o.date<=b));
+ const out=[];
+ EXPITEMS.forEach(([k,n])=>{
+  if(!$('e_'+k).checked)return;
+  if(k=='res')out.push({name:n,head:SHEAD,rows:xSumm(base),sum:true});
+  else{
+   const l=k=='all'?base:A[k]?base.filter(o=>o.compte==k):base.filter(o=>kindOf(o)==={recharge:'Recharge',retrait:'Retrait',depot:'Dépôt',transfert:'Transfert'}[k]);
+   out.push({name:n,head:XHEAD,rows:xRows(l)})}});
+ return out}
+function runExp(kind){
+ const S=expSections();if(!S.length)return alert('Cochez au moins un élément.');
+ const a=$('e_from').value,b=$('e_to').value;
+ if(kind=='xlsx'){
+  const wb=XLSX.utils.book_new();
+  S.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet([s.head,...s.rows]);ws['!cols']=s.head.map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,ws,s.name.slice(0,31))});
+  XLSX.writeFile(wb,'FAOENR_export_'+today()+'.xlsx')
+ }else{
+  const doc=new jspdf.jsPDF({orientation:'landscape'});
+  doc.setFontSize(16);doc.text('FAOENR - Export (HTG)',14,14);
+  doc.setFontSize(10);doc.text('Période : '+(a||'début')+' au '+(b||'aujourd\'hui')+'  -  Généré le '+new Date().toLocaleDateString('fr-FR'),14,21);
+  let y=28;
+  S.forEach(s=>{
+   if(y>165){doc.addPage();y=16}
+   doc.setFontSize(12);doc.text(s.name,14,y);
+   const body=s.rows.map(r=>s.sum?r.map((v,i)=>i?fp(v):v):r.map((v,i)=>i>=5?fp(v):v));
+   const opt={startY:y+3,head:[s.head],body:body.length?body:[['Aucune opération']],styles:{fontSize:8},headStyles:{fillColor:[11,42,91]}};
+   if(typeof autoTable==='function')autoTable(doc,opt);else doc.autoTable(opt);
+   y=(doc.lastAutoTable?doc.lastAutoTable.finalY:y+20)+12});
+  doc.save('FAOENR_export_'+today()+'.pdf')}
+ closeExp()}
+
 sb.auth.getSession().then(({data})=>{if(data.session)start()});
 </script></body></html>
