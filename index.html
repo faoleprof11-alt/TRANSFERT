@@ -5,7 +5,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@3.0.4/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.7/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
-body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1a2233}header{background:#0b2a5b;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+body{font-family:system-ui;margin:0;background:#f4f6fa;color:#1a2233}header{background:#0b2a5b;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
 .w{max-width:1200px;margin:auto;padding:16px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .c{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0001;margin-bottom:16px}
 label{display:block;font-size:13px;color:#556;margin-top:8px}input,select{width:100%;padding:8px;border:1px solid #ccd;border-radius:8px;box-sizing:border-box;background:#fff}
@@ -20,9 +20,9 @@ button{margin-top:12px;padding:8px 14px;border:0;border-radius:8px;background:#2
 .modal .box{background:#fff;border-radius:12px;padding:18px;width:min(440px,94vw);max-height:90vh;overflow:auto}
 .chk label{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:15px;color:#1a2233}
 .chk input{width:auto}
-header button{margin:0 0 0 10px}
+header button{margin:0 0 0 6px}
 </style></head><body>
-<header><span>FAOENR</span><span><span id="who"></span><button class="sm" style="background:#fff;color:#0b2a5b" onclick="openExp()">Exporter</button></span></header>
+<header><span>FAOENR</span><span><span id="who"></span><button class="sm" style="background:#16a34a" onclick="quickExp('xlsx')">Excel</button><button class="sm" style="background:#dc2626" onclick="quickExp('pdf')">PDF</button><button class="sm" style="background:#25d366" onclick="sendWA()">WhatsApp</button><button class="sm" style="background:#128c7e" onclick="quickExp('pdfwa')">WhatsApp PDF</button><button class="sm" style="background:#fff;color:#0b2a5b" onclick="openExp()">Exporter</button></span></header>
 <div class="w">
 <div id="login" class="c"><b>Connexion</b><label>Email</label><input id="em" type="email"><label>Mot de passe</label><input id="pw" type="password">
 <button onclick="login()">Se connecter</button><div id="msg"></div></div>
@@ -67,7 +67,7 @@ header button{margin:0 0 0 10px}
 <div class="fl"><div><label>Du</label><input type="date" id="e_from"></div><div><label>Au</label><input type="date" id="e_to"></div></div>
 <label style="margin-top:14px">Que voulez-vous inclure ?</label>
 <div class="chk" id="e_list"></div>
-<button onclick="runExp('xlsx')">Excel</button> <button class="s" onclick="runExp('pdf')">PDF</button> <button class="x" onclick="closeExp()">Annuler</button>
+<button onclick="runExp('xlsx')">Excel</button> <button class="s" onclick="runExp('pdf')">PDF</button> <button style="background:#128c7e" onclick="runExp('pdfwa')">WhatsApp PDF</button> <button class="x" onclick="closeExp()">Annuler</button>
 </div></div>
 
 <script>
@@ -223,8 +223,30 @@ function runExp(kind){
    const opt={startY:y+3,head:[s.head],body:body.length?body:[['Aucune opération']],styles:{fontSize:8},headStyles:{fillColor:[11,42,91]}};
    if(typeof autoTable==='function')autoTable(doc,opt);else doc.autoTable(opt);
    y=(doc.lastAutoTable?doc.lastAutoTable.finalY:y+20)+12});
-  doc.save('FAOENR_export_'+today()+'.pdf')}
+  const nm='FAOENR_export_'+today()+'.pdf';
+  if(kind=='pdfwa'){const file=new File([doc.output('blob')],nm,{type:'application/pdf'});
+   if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:'FAOENR'}).catch(()=>{});
+   else{doc.save(nm);alert('PDF téléchargé. Joignez-le dans WhatsApp.')}}
+  else doc.save(nm)}
  closeExp()}
+function sendWA(){
+ const t=D.filter(o=>o.date==today()&&o.kind!='transfert');
+ const rec=sum(t.filter(o=>o.type=='entree'&&o.kind!='retrait')),ret=sum(t.filter(o=>o.kind=='retrait')),dep=sum(t.filter(o=>o.kind=='depot'));
+ const msg='*FAOENR - Rapport du '+new Date().toLocaleDateString('fr-FR')+'*\n\n'+
+ 'Balance NatCash : '+fp(bal('natcash'))+' HTG\n'+
+ 'Balance MonCash : '+fp(bal('moncash'))+' HTG\n'+
+ 'Total : '+fp(bal('natcash')+bal('moncash'))+' HTG\n\n'+
+ '*Aujourd\'hui*\n'+
+ 'Recharges : '+fp(rec)+' HTG\n'+
+ 'Retraits : '+fp(ret)+' HTG\n'+
+ 'Dépôts : '+fp(dep)+' HTG\n'+
+ 'Commissions : '+fp(sumC(t))+' HTG';
+ window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank')}
+function quickExp(kind){
+ openExp();
+ $('e_from').value='';$('e_to').value='';
+ EXPITEMS.forEach(x=>{$('e_'+x[0]).checked=true});
+ runExp(kind)}
 
 sb.auth.getSession().then(({data})=>{if(data.session)start()});
 </script></body></html>
