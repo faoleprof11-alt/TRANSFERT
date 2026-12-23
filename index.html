@@ -90,7 +90,7 @@ async function login(){const{error}=await sb.auth.signInWithPassword({email:$('e
 async function logout(){await sb.auth.signOut();location.reload()}
 async function start(){const{data:{user}}=await sb.auth.getUser();if(!user)return;
  const{data:p}=await sb.from('profiles').select('role').eq('id',user.id).single();isAdmin=p?.role==='admin';ME=user.id;
- $('who').innerHTML=esc(user.email)+' ('+(isAdmin?'admin':'employé')+')';
+ $('who').innerHTML=(isAdmin?'Administrateur':'Employé');
  $('login').classList.add('hide');$('app').classList.remove('hide');if(isAdmin)$('adm').classList.remove('hide');
  $('ed').value=$('sd').value=$('td').value=$('dd').value=today();
  $('acc').innerHTML='Email : <b>'+esc(user.email)+'</b><br>Rôle : <b>'+(isAdmin?'Administrateur':'Employé')+'</b>';show('dash');load();loadUsers()}
